@@ -44,10 +44,10 @@ services:
 
   catalog-service:
     build:
-      context: ./course
+      context: ./catalog-service
     container_name: catalog-service
     ports:
-      - "8081:8081"
+      - "8082:8082"
     environment:
       SPRING_PROFILES_ACTIVE: docker
       SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
@@ -61,10 +61,10 @@ services:
 
   enrollment-service:
     build:
-      context: ./student
+      context: ./enrollment-service
     container_name: enrollment-service
     ports:
-      - "8082:8082"
+      - "8083:8083"
     environment:
       SPRING_PROFILES_ACTIVE: docker
       SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
@@ -74,6 +74,49 @@ services:
       nacos:
         condition: service_started
       catalog-service:
+        condition: service_started
+    networks:
+      - coursehub-network
+
+  user-service:
+    build:
+      context: ./user-service
+    container_name: user-service
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
+    depends_on:
+      mysql:
+        condition: service_healthy
+      nacos:
+        condition: service_started
+      catalog-service:
+        condition: service_started
+    networks:
+      - coursehub-network
+
+  # ===========================
+  #  Gateway Service（新增）
+  # ===========================
+  gateway-service:
+    build:
+      context: ./gateway-service        # 你的 gateway 目录名
+    container_name: gateway-service
+    ports:
+      - "8090:8090"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
+    depends_on:
+      nacos:
+        condition: service_started
+      user-service:
+        condition: service_started
+      catalog-service:
+        condition: service_started
+      enrollment-service:
         condition: service_started
     networks:
       - coursehub-network

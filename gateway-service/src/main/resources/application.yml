@@ -1,0 +1,5 @@
+spring:
+  profiles:
+    active: local   # 或 docker，启动时可以覆盖
+
+
