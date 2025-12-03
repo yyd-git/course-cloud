@@ -2,17 +2,18 @@
 
 ## 一、项目说明
 
-本项目是一个基于 **Spring Boot 3.x** 的简易校园选课管理系统，
-用于演示学生选课、课程管理、选课关系管理等基础功能。
-系统遵循 RESTful API 设计规范，并集成 Swagger 文档方便接口调试。
+CourseHub 是一个基于 Spring Cloud 微服务架构 构建的校园选课系统，支持学生登录、课程管理、学生选课、JWT 鉴权、服务注册发现等功能。
+
+项目已完整拆分为多个独立服务，支持 Docker Compose 一键部署
 
 ### 项目模块：
 
-- **课程管理（Course）**：支持增删改查课程信息；
-- **学生管理（Student）**：支持注册、修改、删除学生信息；
-- **选课管理（Enrollment）**：支持学生选课、退课及课程选课查询；
+- **课程管理（catalog-service）**：支持增删改查课程信息；
+- **用户管理（user-service）**：支持注册、修改、删除学生信息；
+- **选课管理（Enrollment-service）**：支持学生选课、退课及课程选课查询；
+- **全局网关（gateway-service）**：让所有接口通过网关，统一管理和设置token；
 - **全局异常处理**：统一返回错误信息，符合 REST 规范；
-- **数据存储**：使用内存存储（`ConcurrentHashMap` 模拟数据库）；
+- **数据存储**：mysql数据库；
 - **接口测试**：支持 Swagger UI 与 Apifox 导入测试。
 
 ---
@@ -30,7 +31,7 @@
 
 ---
 
-### 启动步骤
+### 启动步骤（本地）
 
 1. **克隆或导入项目**
 
@@ -46,23 +47,58 @@
 4. **访问系统接口文档**
 
    ```
-   http://localhost:8080/swagger-ui/index.html
+   http://localhost:8081/swagger-ui/index.html
+   http://localhost:8082/swagger-ui/index.html
+   http://localhost:8083/swagger-ui/index.html
+   nacos：http://localhost:8080/
    ```
 
 ---
 
+
+### 启动步骤（部署）
+1. **构建镜像**
+项目根目录执行：
+
+   ```
+   docker compose build 
+   ```
+2. **启动所有服务**
+
+   ```
+   docker compose up -d
+   ```
+  
+
+3. **查看容器状态**
+
+   ```
+   docker compose ps
+   ```
+
+
+4. **查看输出**
+
+   ```
+   docker logs catalog-service
+   ```
+  
+---
+
+
 ## 三、API 接口列表
 
-### 🎓 学生管理（StudentController）
+### 🎓 用户服务（user-service）
 
 | 方法   | 路径                   | 功能                             |
 | ------ | ---------------------- | -------------------------------- |
-| POST   | `/api/students`      | 创建学生                         |
-| GET    | `/api/students`      | 查询所有学生                     |
-| GET    | `/api/students/{id}` | 按 ID 查询学生                   |
-| PUT    | `/api/students/{id}` | 修改学生信息                     |
-| DELETE | `/api/students/{id}` | 删除学生（若存在选课则禁止删除） |
-
+| POST   | `/api/user/students`      | 创建学生                         |
+| GET    | `/api/user/students`      | 查询所有学生                     |
+| GET    | `/api/user/students/{id}` | 按 ID 查询学生                   |
+| PUT    | `/api/user/students/{id}` | 修改学生信息                     |
+| DELETE | `/api/user/students/{id}` | 删除学生（若存在选课则禁止删除） |
+| POST   | `/api/user/register`      | 用户注册                       |
+| POST   | `/api/user/login`         | 登录并返回 JWT |
 ---
 
 ### 课程管理（CourseController）
@@ -195,14 +231,7 @@ DELETE /api/enrollments/{enrollmentId}
 
 ---
 
-### 📎 运行截图（可在实验报告中附图）
 
-- Swagger UI 主界面
-- 创建学生成功截图
-- 邮箱格式错误响应截图
-- 删除学生失败截图
-
----
 
 ## 五、总结
 
@@ -226,38 +255,8 @@ DELETE /api/enrollments/{enrollmentId}
 
 - docker compose ps
 
-## 七、微服务拆分和nacos注册
 
-#### 1、nacos配置
-
-- 本地配置
-  ![1764120584380](image/README/1764120584380.png)
-- docker部署配置
-  ![1764120632504](image/README/1764120632504.png)
-- 打开nacos服务方式：
-  1、在本地windows环境下载nacos进入根目录，在命令行输入.\startup.cmd -m standalone
-  可以通过http://localhost:8080/来进行访问
-
-2、在docker中![1764120908934](image/README/1764120908934.png)
-可以打开http://localhost:8848/nacos/进行访问
-
-#### 2、服务拆分
-
-将原本服务拆成两个微服务：catalog-service和enrollment-service
-分别使用cs_course_db和cs_enrollment_db两个数据库进行存储
-
-![1764121121314](image/README/1764121121314.png)
-
-![1764121104507](image/README/1764121104507.png)
-
-#### 2、服务调用
-
-RestTemplate
-![1764121208299](image/README/1764121208299.png)
-接口拼接调用
-![1764121280188](image/README/1764121280188.png)
-
-#### 3、服务部署和测试
+#### 3、服务部署
 - 部署compose
 
 ```
@@ -307,10 +306,10 @@ services:
 
   catalog-service:
     build:
-      context: ./course
+      context: ./catalog-service
     container_name: catalog-service
     ports:
-      - "8081:8081"
+      - "8082:8082"
     environment:
       SPRING_PROFILES_ACTIVE: docker
       SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
@@ -324,10 +323,10 @@ services:
 
   enrollment-service:
     build:
-      context: ./student
+      context: ./enrollment-service
     container_name: enrollment-service
     ports:
-      - "8082:8082"
+      - "8083:8083"
     environment:
       SPRING_PROFILES_ACTIVE: docker
       SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
@@ -341,6 +340,49 @@ services:
     networks:
       - coursehub-network
 
+  user-service:
+    build:
+      context: ./user-service
+    container_name: user-service
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
+    depends_on:
+      mysql:
+        condition: service_healthy
+      nacos:
+        condition: service_started
+      catalog-service:
+        condition: service_started
+    networks:
+      - coursehub-network
+
+  # ===========================
+  #  Gateway Service（新增）
+  # ===========================
+  gateway-service:
+    build:
+      context: ./gateway-service        # 你的 gateway 目录名
+    container_name: gateway-service
+    ports:
+      - "8090:8090"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
+    depends_on:
+      nacos:
+        condition: service_started
+      user-service:
+        condition: service_started
+      catalog-service:
+        condition: service_started
+      enrollment-service:
+        condition: service_started
+    networks:
+      - coursehub-network
+
 networks:
   coursehub-network:
     driver: bridge
@@ -349,10 +391,12 @@ volumes:
   mysql_data:
 
 
+
 ```
   
+## 七、测试
 
-- 测试
+#### 1、查看nacos注册（上一次实验）
 ```
 #!/bin/bash
 set -e
@@ -393,4 +437,62 @@ docker compose ps
 ![1764121745763](image/README/1764121745763.png)
 ![1764121754606](image/README/1764121754606.png)
 
+#### 2、不通过网关调用接口，查看接口可用性（swagger文档）
+![alt text](image.png)
+![alt text](image-1.png)
+![alt text](image-2.png)
+![alt text](image-3.png)
 
+#### 3、通过网关实验登录接口
+```
+#!/bin/bash
+
+echo "======================================"
+echo "1. 尝试在没有 Token 的情况下访问学生列表（应失败）"
+echo "======================================"
+
+curl -i -X GET "http://localhost:8090/api/user/students"
+echo -e "\n\n"
+
+
+echo "======================================"
+echo "2. 登录获取 JWT Token"
+echo "======================================"
+
+LOGIN_RESPONSE=$(curl -s -X POST "http://localhost:8081/api/user/login" \
+  -H "Content-Type: application/json" \
+  -d '{
+        "username": "yyd",
+        "password": "123456"
+      }')
+
+echo "登录返回：$LOGIN_RESPONSE"
+echo
+
+
+# 正确从 data.token 获取
+TOKEN=$(echo "$LOGIN_RESPONSE" | jq -r '.data.token')
+
+if [ "$TOKEN" = "null" ] || [ -z "$TOKEN" ]; then
+    echo "❌ 未能正确获取 token，请检查登录接口！"
+    exit 1
+fi
+
+echo "成功获取 Token：$TOKEN"
+echo
+
+
+echo "======================================"
+echo "3. 使用 Token 再次访问学生列表（应成功）"
+echo "======================================"
+
+curl -i -X GET "http://localhost:8090/api/user/students" \
+  -H "Authorization: Bearer $TOKEN"
+
+echo -e "\n\n"
+
+```
+
+返回：
+![alt text](image-4.png)
+![alt text](image-5.png)
